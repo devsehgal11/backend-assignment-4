@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Connect &amp; Communication Platform</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
+    h1, h2 { color: #38bdf8; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+    .card { background: #1e293b; padding: 1.25rem; border-radius: 8px; border: 1px solid #334155; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin-top: 0.5rem; padding: 0.6rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; margin-top: 0.75rem; }
+    button:hover { background: #0369a1; }
+    #chatLog, #apiOutput { background: #020617; padding: 0.75rem; border-radius: 6px; min-height: 120px; max-height: 220px; overflow-y: auto; font-family: monospace; font-size: 0.85rem; margin-top: 0.75rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Secure Connect &amp; Communication Platform</h1>
+  <div class="grid">
+    <div class="card">
+      <h2>Auth (Signup / Login)</h2>
+      <input id="username" placeholder="Username (signup / chat)" />
+      <input id="email" type="email" placeholder="Email" />
+      <input id="password" type="password" placeholder="Password" />
+      <button onclick="signup()">Sign Up</button>
+      <button onclick="login()">Log In</button>
+      <div id="apiOutput">API responses will appear here...</div>
+    </div>
+
+    <div class="card">
+      <h2>Real-Time Chat (Socket.IO)</h2>
+      <input id="room" value="general" placeholder="Room name" />
+      <button onclick="joinRoom()">Join Room</button>
+      <input id="chatInput" placeholder="Type a message..." />
+      <button onclick="sendMessage()">Send Message</button>
+      <div id="chatLog"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const apiOutput = document.getElementById('apiOutput');
+    const chatLog = document.getElementById('chatLog');
+
+    function logChat(text) {
+      chatLog.textContent += text + '\n';
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    socket.on('connect', () => logChat(`Connected: ${socket.id}`));
+    socket.on('systemMessage', (data) => logChat(`[system] ${data.message}`));
+    socket.on('chatMessage', (data) => logChat(`[${data.room}] ${data.sender}: ${data.message}`));
+
+    function joinRoom() {
+      const room = document.getElementById('room').value || 'general';
+      socket.emit('joinRoom', room);
+      logChat(`Joined room: ${room}`);
+    }
+
+    function sendMessage() {
+      const room = document.getElementById('room').value || 'general';
+      const sender = document.getElementById('username').value || socket.id;
+      const message = document.getElementById('chatInput').value;
+      if (!message) return;
+      socket.emit('chatMessage', { room, sender, message });
+      document.getElementById('chatInput').value = '';
+    }
+
+    async function signup() {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      apiOutput.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function login() {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      apiOutput.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+  </script>
+</body>
+</html>
